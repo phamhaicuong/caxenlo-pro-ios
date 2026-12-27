@@ -5,7 +5,11 @@
    3. Co Caro (15x15):   Rapfi 250615 ARM64 (Full NNUE 6T) + Vietnamese CaroRules.ts Guard */
 (function () {
   "use strict";
-  if (typeof window !== "undefined" && window.__CT_CAXENLO_IOS__) return;
+  if (typeof window !== "undefined") {
+    if (window.__CT_CAXENLO_IOS__) return;
+    /* Keep OAuth / Zalo login pages 100% untouched; only mount HUD on cotuong.zagoo.vn */
+    if (window.location && window.location.hostname && window.location.hostname.indexOf("zagoo.vn") === -1) return;
+  }
 
   var PIECE_NAME = ["", "Tướng", "Sĩ", "Tượng", "Xe", "Pháo", "Mã", "Tốt"];
   var CLIENT_TO_KIND = [7, 2, 3, 6, 5, 4, 1];
@@ -707,41 +711,40 @@
     }
   };
 
-  /* ================= COCOS 3.8.7 & ZINGPLAY PUREMVC ================= */
+  /* ================= COCOS 3.8.7 & ZINGPLAY PUREMVC (READ-ONLY — ZERO System.import!) ================= */
+  /* CRITICAL: Never call System.import("cc") or System.import("chunks:///_virtual/AppFacade.ts") before Cocos boots,
+     otherwise SystemJS caches a rejected promise before import-map.json & main bundle load and freezes #splash! */
   function ensureCC() {
-    if (!state.facade && typeof System !== "undefined" && typeof System.import === "function") {
-      System.import("chunks:///_virtual/AppFacade.ts").then(function (m) {
-        if (!state.facade && m && m.default && typeof m.default.getInstance === "function") state.facade = m.default.getInstance();
-      }).catch(function () {});
+    if (state.cc && state.facade) return;
+    if (!state.cc && typeof window.cc !== "undefined" && window.cc && window.cc.director && window.cc.Component) {
+      state.cc = window.cc;
     }
-    if (state.cc) return Promise.resolve(state.cc);
-    if (typeof System !== "undefined" && typeof System.import === "function") {
-      return System.import("cc").then(function (mod) { state.cc = mod; return mod; }).catch(function () { return null; });
-    }
-    return Promise.resolve(null);
-  }
-  ensureCC();
-
-  function getFacade() {
-    if (state.facade) return state.facade;
-    if (typeof System === "undefined") return null;
+    if (typeof System === "undefined") return;
     try {
-      if (typeof System.get === "function") {
+      if (!state.facade && typeof System.get === "function") {
         var m = System.get("chunks:///_virtual/AppFacade.ts");
-        if (m && m.default && typeof m.default.getInstance === "function") { state.facade = m.default.getInstance(); return state.facade; }
+        if (m && m.default && typeof m.default.getInstance === "function") state.facade = m.default.getInstance();
       }
-      if (typeof System.entries === "function") {
+      if ((!state.cc || !state.facade) && typeof System.entries === "function") {
         var it = System.entries(), st;
         while (!(st = it.next()).done) {
           var pair = st.value;
-          if (pair && pair[0] && String(pair[0]).indexOf("AppFacade") !== -1 && pair[1] && pair[1].default && typeof pair[1].default.getInstance === "function") {
-            state.facade = pair[1].default.getInstance();
-            return state.facade;
+          if (!pair || !pair[0] || !pair[1]) continue;
+          var id = String(pair[0]), mod = pair[1];
+          if (!state.cc && mod.director && mod.Component && (id === "cc" || id.indexOf("/cc.") !== -1 || id.slice(-6) === "/cc.js")) {
+            state.cc = mod;
+          }
+          if (!state.facade && id.indexOf("AppFacade") !== -1 && mod.default && typeof mod.default.getInstance === "function") {
+            state.facade = mod.default.getInstance();
           }
         }
       }
     } catch (e) {}
-    return null;
+  }
+
+  function getFacade() {
+    if (!state.facade) ensureCC();
+    return state.facade;
   }
 
   function getUiSize(cc, scene) {
