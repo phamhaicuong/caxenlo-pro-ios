@@ -264,7 +264,7 @@ fi
 # ==============================================================================
 echo "=== [4/5] Building RapfiEngine.framework ==="
 RP_DIR="$WORK_DIR/rapfi"
-git clone --depth 1 --recurse-submodules https://github.com/dhbloo/rapfi.git "$RP_DIR"
+git clone --depth 1 https://github.com/dhbloo/rapfi.git "$RP_DIR"
 python3 - "$RP_DIR/Rapfi/command/gomocup.cpp" <<'PYEOF'
 import sys
 p = sys.argv[1]
@@ -278,7 +278,7 @@ PYEOF
 RP_OBJ="$WORK_DIR/obj_rapfi"
 mkdir -p "$RP_OBJ"
 
-# Extract exact CORE_SOURCES list from Rapfi/CMakeLists.txt (excluding main.cpp) + lz4.c
+# Extract exact CORE_SOURCES list from Rapfi/CMakeLists.txt (excluding main.cpp)
 python3 - "$RP_DIR/Rapfi/CMakeLists.txt" "$WORK_DIR/rapfi_srcs.txt" <<'PYEOF'
 import re, sys
 txt = open(sys.argv[1], "r", encoding="utf-8").read()
@@ -293,8 +293,8 @@ RP_INC=(
   -I"$RP_DIR/Rapfi"
   -I"$RP_DIR/Rapfi/external/cpptoml/include"
   -I"$RP_DIR/Rapfi/external/cxxopts/include"
-  -I"$RP_DIR/Rapfi/external/lz4/lib"
-  -I"$RP_DIR/Rapfi/external/simde"
+  -I"$RP_DIR/Rapfi/external/lz4/include"
+  -I"$RP_DIR/Rapfi/external/simde/include"
   -I"$BRIDGES"
 )
 RP_FLAGS=(
@@ -313,14 +313,13 @@ RP_C_FLAGS=(
   -miphoneos-version-min=15.6
   -mcpu=apple-a16
   -O3 -DNDEBUG -fPIC -fvisibility=hidden
-  -I"$RP_DIR/Rapfi/external/lz4/lib"
+  -I"$RP_DIR/Rapfi/external/lz4/include"
 )
 
 RP_OBJS=()
 PIDS=()
 i=0
-# Compile bundled lz4.c + lz4hc.c if present
-for cf in "$RP_DIR/Rapfi/external/lz4/lib/lz4.c" "$RP_DIR/Rapfi/external/lz4/lib/lz4frame.c" "$RP_DIR/Rapfi/external/lz4/lib/lz4hc.c" "$RP_DIR/Rapfi/external/lz4/lib/xxhash.c"; do
+for cf in "$RP_DIR/Rapfi/external/lz4/src/lz4_all.c" "$RP_DIR/Rapfi/external/lz4/src/xxhash.c"; do
   if [ -f "$cf" ]; then
     obj="$RP_OBJ/lz4_${i}.o"
     RP_OBJS+=("$obj")
