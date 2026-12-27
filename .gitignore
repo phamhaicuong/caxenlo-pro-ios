@@ -1,0 +1,8 @@
+_build_engines/
+_build_ios/
+_ipa_stage/
+ios_app/CaxenloPRO.xcodeproj/
+ios_app/Frameworks/
+ios_app/BundledEngines/
+*.ipa
+.DS_Store

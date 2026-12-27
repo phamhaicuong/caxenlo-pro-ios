@@ -1,0 +1,44 @@
+name: CaxenloPRO
+options:
+  bundleIdPrefix: com.caxenlo
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.0"
+
+targets:
+  CaxenloPRO:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+      - path: Resources
+        buildPhase: resources
+      - path: BundledEngines
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: Frameworks/PikafishEngine.framework
+        embed: true
+        link: false
+      - framework: Frameworks/MaskfishEngine.framework
+        embed: true
+        link: false
+      - framework: Frameworks/ABJChessEngine.framework
+        embed: true
+        link: false
+      - framework: Frameworks/RapfiEngine.framework
+        embed: true
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.caxenlo.pro
+        PRODUCT_NAME: CaxenloPRO
+        INFOPLIST_FILE: Info.plist
+        SWIFT_VERSION: "5.0"
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_BITCODE: NO
+        SWIFT_OPTIMIZATION_LEVEL: "-O"

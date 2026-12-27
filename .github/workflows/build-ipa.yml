@@ -1,0 +1,49 @@
+name: Build Caxenlo PRO ULTRA MAX IPA (ARM64)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools (xcodegen, ninja, p7zip, cmake)
+        run: |
+          brew install xcodegen ninja p7zip cmake
+
+      - name: Run JS bridge unit tests
+        run: |
+          node --check ios_app/Resources/caxenlo_ios_bridge.js
+          node tests/test_ios_bridge.js
+
+      - name: Compile 4 ARM64 C++20 Engine Frameworks + Download All NNUEs
+        run: |
+          chmod +x scripts/build_engines_ios.sh scripts/make_ipa.sh
+          ./scripts/build_engines_ios.sh
+
+      - name: Verify Mach-O arm64 architectures & exported C ABI symbols
+        run: |
+          for fw in PikafishEngine MaskfishEngine ABJChessEngine RapfiEngine; do
+            BIN="ios_app/Frameworks/${fw}.framework/${fw}"
+            echo "=== Checking $fw ==="
+            lipo -info "$BIN"
+            nm -gU "$BIN" | grep -E "cx_engine_(start|send|stop_and_join)"
+          done
+
+      - name: Build & Package Unsigned iOS .ipa
+        run: |
+          ./scripts/make_ipa.sh
+
+      - name: Upload CaxenloPRO-ULTRA-MAX-unsigned.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CaxenloPRO-ULTRA-MAX-unsigned-ipa
+          path: CaxenloPRO-ULTRA-MAX-unsigned.ipa
+          retention-days: 30
