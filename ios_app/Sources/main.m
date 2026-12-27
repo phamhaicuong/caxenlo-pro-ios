@@ -8,6 +8,7 @@
    - Optional Remote WebSocket UCI Server for 32-128 core PC/VPS expansion */
 
 #import <Foundation/Foundation.h>
+#import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <dlfcn.h>
@@ -318,6 +319,7 @@ static void cxNativeLineTrampoline(const char *cStr, void *ctx) {
 
 @implementation CXWebViewController {
     WKWebView *_webView;
+    UIView *_loginBar;
 }
 
 static NSString *const kSavedUrlKey = @"caxenlo_saved_game_url";
@@ -356,6 +358,37 @@ static NSString *const kDefaultUrl  = @"https://cotuong.zagoo.vn";
     _webView.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _webView.customUserAgent = @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1";
     [self.view addSubview:_webView];
+
+    /* Floating mini bar shown ONLY on external login pages (id.zalo.me / oauth.zaloapp.com), auto-hidden on zagoo.vn */
+    _loginBar = [[UIView alloc] initWithFrame:CGRectMake(12, 48, 220, 34)];
+    _loginBar.backgroundColor = [UIColor colorWithRed:0.01 green:0.52 blue:0.78 alpha:0.94];
+    _loginBar.layer.cornerRadius = 17;
+    _loginBar.hidden = YES;
+
+    UIButton *bBack = [UIButton buttonWithType:UIButtonTypeSystem];
+    bBack.frame = CGRectMake(6, 2, 74, 30);
+    [bBack setTitle:@"◀ Game" forState:UIControlStateNormal];
+    [bBack setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    bBack.titleLabel.font = [UIFont boldSystemFontOfSize:12];
+    [bBack addTarget:self action:@selector(onTapBackToGame) forControlEvents:UIControlEventTouchUpInside];
+    [_loginBar addSubview:bBack];
+
+    UIButton *bRel = [UIButton buttonWithType:UIButtonTypeSystem];
+    bRel.frame = CGRectMake(82, 2, 56, 30);
+    [bRel setTitle:@"↻ Tải" forState:UIControlStateNormal];
+    [bRel setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    bRel.titleLabel.font = [UIFont boldSystemFontOfSize:12];
+    [bRel addTarget:self action:@selector(onTapReload) forControlEvents:UIControlEventTouchUpInside];
+    [_loginBar addSubview:bRel];
+
+    UIButton *bUrl = [UIButton buttonWithType:UIButtonTypeSystem];
+    bUrl.frame = CGRectMake(140, 2, 74, 30);
+    [bUrl setTitle:@"🔗 Link" forState:UIControlStateNormal];
+    [bUrl setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    bUrl.titleLabel.font = [UIFont boldSystemFontOfSize:12];
+    [bUrl addTarget:self action:@selector(showUrlAlert) forControlEvents:UIControlEventTouchUpInside];
+    [_loginBar addSubview:bUrl];
+    [self.view addSubview:_loginBar];
 
     __weak typeof(self) wself = self;
     [CXEngineManager shared].onEngineLine = ^(NSString *kind, NSString *line) {
@@ -434,14 +467,34 @@ static NSString *const kDefaultUrl  = @"https://cotuong.zagoo.vn";
     [self presentViewController:ac animated:YES completion:nil];
 }
 
+- (void)onTapBackToGame {
+    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kSavedUrlKey];
+    [self loadGameURL:(saved.length ? saved : kDefaultUrl)];
+}
+
+- (void)onTapReload {
+    [_webView reload];
+}
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    NSString *host = webView.URL.host.lowercaseString ?: @"";
+    _loginBar.hidden = ([host containsString:@"zagoo.vn"]);
+}
+
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
     NSURL *u = navigationAction.request.URL;
     NSString *sc = u.scheme.lowercaseString ?: @"";
+    NSString *host = u.host.lowercaseString ?: @"";
+    /* Block zalo:// and zalo.me/zaloapp.com app-handoff universal links so Zalo OAuth stays 100% inside CaxenloPRO WKWebView */
     if (u && ![sc isEqualToString:@"http"] && ![sc isEqualToString:@"https"] && ![sc isEqualToString:@"about"] && ![sc isEqualToString:@"blob"] && ![sc isEqualToString:@"data"]) {
-        [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:nil];
         decisionHandler(WKNavigationActionPolicyCancel);
         return;
     }
+    if ([host isEqualToString:@"zalo.me"] || ([host isEqualToString:@"zaloapp.com"] && [u.path hasPrefix:@"/qr/"])) {
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+    }
+    _loginBar.hidden = ([host containsString:@"zagoo.vn"]);
     decisionHandler(WKNavigationActionPolicyAllow);
 }
 

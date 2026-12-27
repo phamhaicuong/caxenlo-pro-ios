@@ -388,6 +388,7 @@ clang \
   -O2 \
   -Wl,-rpath,@executable_path/Frameworks \
   -framework Foundation \
+  -framework QuartzCore \
   -framework UIKit \
   -framework WebKit \
   -o "$APP_BUNDLE/CaxenloPRO" \
