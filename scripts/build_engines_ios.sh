@@ -74,6 +74,10 @@ PF_FLAGS=(
   "${IOS_BASE_FLAGS[@]}"
   -std=c++17
   -flto
+  -funroll-loops
+  -fno-stack-protector
+  -DIS_64BIT
+  -DUSE_POPCNT
   -DUSE_NEON=8
   -DUSE_NEON_DOTPROD
   -DUSE_PTHREADS
