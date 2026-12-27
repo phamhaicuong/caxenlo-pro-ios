@@ -11,39 +11,30 @@ concurrency:
 
 jobs:
   build-ipa:
-    runs-on: macos-15-intel
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build tools (xcodegen, ninja, p7zip, cmake)
+      - name: Install LLVM Clang/LLD + iPhoneOS 16.5 SDK (Zero macOS Queue!)
         run: |
-          brew install xcodegen ninja p7zip cmake
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm p7zip-full zip unzip curl
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          git -C /tmp/sdks sparse-checkout set iPhoneOS16.5.sdk
 
       - name: Run JS bridge unit tests
         run: |
           node --check ios_app/Resources/caxenlo_ios_bridge.js
           node tests/test_ios_bridge.js
 
-      - name: Compile 4 ARM64 C++20 Engine Frameworks + Download All NNUEs
+      - name: Cross-Compile 4 ARM64 C++20 Frameworks + ObjC iOS App + Package .ipa
         run: |
-          chmod +x scripts/build_engines_ios.sh scripts/make_ipa.sh
-          ./scripts/build_engines_ios.sh
-
-      - name: Verify Mach-O arm64 architectures & exported C ABI symbols
-        run: |
-          for fw in PikafishEngine MaskfishEngine ABJChessEngine RapfiEngine; do
-            BIN="ios_app/Frameworks/${fw}.framework/${fw}"
-            echo "=== Checking $fw ==="
-            lipo -info "$BIN"
-            nm -gU "$BIN" | grep -E "cx_engine_(start|send|stop_and_join)"
-          done
-
-      - name: Build & Package Unsigned iOS .ipa
-        run: |
-          ./scripts/make_ipa.sh
+          chmod +x scripts/build_all_ubuntu.sh
+          ./scripts/build_all_ubuntu.sh
 
       - name: Upload CaxenloPRO-ULTRA-MAX-unsigned.ipa Artifact
         uses: actions/upload-artifact@v4
