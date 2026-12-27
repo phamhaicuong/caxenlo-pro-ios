@@ -125,6 +125,15 @@ if [ ! -d "$MF_DIR" ]; then
 fi
 (cd "$MF_DIR" && sh scripts/net.sh --require)
 cp "$MF_DIR/nets/maskfish.nnue" "$NET_OUT/maskfish/maskfish.nnue"
+# Avoid Darwin <math.h> `#define HUGE MAXFLOAT` colliding with `constexpr std::size_t HUGE` in mem.h
+python3 - "$MF_DIR/src/mem.h" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, "r", encoding="utf-8").read()
+if "#undef HUGE" not in s:
+    s = s.replace("constexpr std::size_t HUGE", "#ifdef HUGE\n#undef HUGE\n#endif\n    constexpr std::size_t HUGE")
+    open(p, "w", encoding="utf-8").write(s)
+PYEOF
 
 MF_OBJ="$WORK_DIR/obj_maskfish"
 rm -rf "$MF_OBJ" && mkdir -p "$MF_OBJ"
@@ -178,6 +187,14 @@ if [ ! -d "$ABJ_DIR" ]; then
   git clone --depth 1 https://github.com/lxsgx23/AB-JChess.git "$ABJ_DIR"
 fi
 ABJ_SRC="$ABJ_DIR/abjchess/src"
+python3 - "$ABJ_SRC/mem.h" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, "r", encoding="utf-8").read()
+if "#undef HUGE" not in s and "HUGE" in s:
+    s = s.replace("constexpr std::size_t HUGE", "#ifdef HUGE\n#undef HUGE\n#endif\n    constexpr std::size_t HUGE")
+    open(p, "w", encoding="utf-8").write(s)
+PYEOF
 ABJ_OBJ="$WORK_DIR/obj_abjchess"
 rm -rf "$ABJ_OBJ" && mkdir -p "$ABJ_OBJ"
 
